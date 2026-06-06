@@ -1,0 +1,11 @@
+app = "mywallet-amah1ko"
+primary_region = "ams"
+
+[build]
+
+[env]
+  DATA_DIR = "/data"
+
+[[mounts]]
+  source = "expenses_data"
+  destination = "/data"

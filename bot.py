@@ -12,7 +12,7 @@ from telegram.ext import (
 import os
 from config import BOT_TOKEN, EXCHANGE_API_KEY
 
-DB_PATH = os.path.join(os.environ.get("RAILWAY_VOLUME_MOUNT_PATH", "."), "expenses.db")
+DB_PATH = os.path.join(os.environ.get("DATA_DIR", "."), "expenses.db")
 
 logging.basicConfig(format='%(asctime)s - %(name)s - %(levelname)s - %(message)s', level=logging.INFO)
 logger = logging.getLogger(__name__)
