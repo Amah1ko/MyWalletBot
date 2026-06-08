@@ -695,10 +695,8 @@ async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 # ─── MAIN ─────────────────────────────────────────────────────────────────────
 
-def main():
-    init_db()
+def build_application() -> Application:
     app = Application.builder().token(BOT_TOKEN).build()
-
     conv = ConversationHandler(
         entry_points=[CommandHandler('start', start), CommandHandler('menu', start)],
         states={
@@ -716,9 +714,13 @@ def main():
         fallbacks=[CommandHandler('cancel', cancel)],
         allow_reentry=True,
     )
-
     app.add_handler(conv)
+    return app
 
+
+def main():
+    init_db()
+    app = build_application()
     logger.info("Бот запущен! 🚀")
     app.run_polling(allowed_updates=Update.ALL_TYPES)
 

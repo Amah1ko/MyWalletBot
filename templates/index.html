@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ru" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MyWallet</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background: #0d1117; }
+        .card { background: #161b22; border-color: #30363d; }
+        .navbar { background: #161b22 !important; border-bottom: 1px solid #30363d; }
+        .amount { color: #f0a500; font-weight: 600; }
+        .table { --bs-table-bg: transparent; }
+        .table-hover > tbody > tr:hover { --bs-table-hover-bg: rgba(255,255,255,0.04); }
+        .del-btn { opacity: 0.35; transition: opacity .15s; border: none; background: none; color: #ff6b6b; font-size: 1rem; cursor: pointer; }
+        .del-btn:hover { opacity: 1; }
+        input, select { background: #0d1117 !important; border-color: #30363d !important; color: #e6edf3 !important; }
+        input:focus, select:focus { border-color: #58a6ff !important; box-shadow: 0 0 0 3px rgba(88,166,255,.15) !important; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar px-4 mb-4">
+    <span class="navbar-brand fw-bold">💰 MyWallet</span>
+    <span class="text-muted small">{{ today }}</span>
+</nav>
+
+<div class="container-lg pb-5">
+
+    <!-- Top summary -->
+    <div class="row g-3 mb-4">
+        <div class="col-sm-4">
+            <div class="card p-3 text-center h-100 d-flex flex-column justify-content-center">
+                <div class="text-muted small mb-1">Потрачено за месяц</div>
+                <div class="display-6 amount">{{ "{:,.0f}".format(total_month) }} ₸</div>
+            </div>
+        </div>
+        <div class="col-sm-8">
+            <div class="card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="fw-semibold">💵 Карманные расходы</span>
+                    {% if limit_amount %}
+                    <form action="/remove-limit" method="post" class="m-0">
+                        <button class="btn btn-link btn-sm text-muted p-0" style="font-size:.75rem">сбросить</button>
+                    </form>
+                    {% endif %}
+                </div>
+                {% if limit_amount %}
+                    <div class="d-flex justify-content-between small text-muted mb-1">
+                        <span>{{ "{:,.0f}".format(pocket_total) }} ₸</span>
+                        <span>{{ "{:,.0f}".format(limit_amount) }} ₸</span>
+                    </div>
+                    <div class="progress mb-1" style="height:12px; background:#21262d;">
+                        <div class="progress-bar
+                            {% if limit_percent >= 100 %}bg-danger
+                            {% elif limit_percent >= 80 %}bg-warning
+                            {% else %}bg-success{% endif %}"
+                             style="width:{{ limit_percent }}%; transition:width .5s;">
+                        </div>
+                    </div>
+                    <div class="small text-end mt-1"
+                         style="color: {% if limit_percent >= 100 %}#ff6b6b{% elif limit_percent >= 80 %}#f0a500{% else %}#3fb950{% endif %};">
+                        {{ limit_percent }}% использовано &nbsp;·&nbsp; осталось {{ "{:,.0f}".format([limit_amount - pocket_total, 0] | max) }} ₸
+                    </div>
+                {% else %}
+                    <form action="/set-limit" method="post" class="d-flex gap-2">
+                        <input type="number" class="form-control form-control-sm" name="limit"
+                               placeholder="Введи лимит в ₸" min="1" step="1" required>
+                        <button class="btn btn-success btn-sm px-3">Задать</button>
+                    </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+
+        <!-- Left: Add form + Stats -->
+        <div class="col-lg-4">
+
+            <!-- Add expense card -->
+            <div class="card p-4 mb-3">
+                <h6 class="mb-3">➕ Новый расход</h6>
+                <form action="/add" method="post">
+                    <div class="mb-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm mb-2 w-100"
+                                onclick="document.getElementById('cat').value='{{ pocket_money }}'">
+                            💵 Карманные расходы
+                        </button>
+                        <input type="text" class="form-control" id="cat" name="category"
+                               placeholder="Или введи своё название..." required>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-7">
+                            <input type="number" class="form-control" name="amount"
+                                   placeholder="Сумма" step="0.01" min="0.01" required>
+                        </div>
+                        <div class="col-5">
+                            <select class="form-select" name="currency">
+                                {% for cur in currencies %}
+                                <option {% if cur == 'KZT' %}selected{% endif %}>{{ cur }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Добавить</button>
+                </form>
+            </div>
+
+            <!-- Stats this month -->
+            {% if stats %}
+            <div class="card p-4">
+                <h6 class="mb-3">📊 Этот месяц</h6>
+                {% for row in stats %}
+                {% if total_month > 0 %}
+                {% set pct = ((row['total'] / total_month) * 100) | round | int %}
+                {% else %}
+                {% set pct = 0 %}
+                {% endif %}
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span class="text-truncate me-2" style="max-width:60%">{{ row['category'] }}</span>
+                        <span class="amount">{{ "{:,.0f}".format(row['total']) }} ₸</span>
+                    </div>
+                    <div class="progress" style="height:5px; background:#21262d;">
+                        <div class="progress-bar bg-info" style="width:{{ pct }}%"></div>
+                    </div>
+                    <div class="text-muted text-end" style="font-size:.7rem">{{ pct }}% · {{ row['cnt'] }} записей</div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+        </div>
+
+        <!-- Right: Expenses table -->
+        <div class="col-lg-8">
+            <div class="card p-4">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="mb-0">📋 Все расходы</h6>
+                    <form action="/delete-all" method="post"
+                          onsubmit="return confirm('Удалить ВСЕ расходы? Это нельзя отменить.')">
+                        <button class="btn btn-outline-danger btn-sm">🗑 Очистить всё</button>
+                    </form>
+                </div>
+
+                {% if recent %}
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <tbody>
+                        {% for e in recent %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ e['category'] }}</div>
+                                <div class="text-muted" style="font-size:.78rem">{{ e['date'] }}</div>
+                            </td>
+                            <td class="text-end">
+                                <div class="amount">{{ "{:,.0f}".format(e['amount_kzt']) }} ₸</div>
+                                {% if e['original_currency'] != 'KZT' %}
+                                <div class="text-muted" style="font-size:.75rem">
+                                    {{ "{:,.2f}".format(e['original_amount']) }} {{ e['original_currency'] }}
+                                </div>
+                                {% endif %}
+                            </td>
+                            <td style="width:36px;">
+                                <form action="/delete/{{ e['id'] }}" method="post" class="m-0">
+                                    <button type="submit" class="del-btn" title="Удалить">✕</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted text-center py-5 mb-0">Расходов пока нет 🤷</p>
+                {% endif %}
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
